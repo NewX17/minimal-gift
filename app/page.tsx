@@ -56,21 +56,41 @@ export default function OrderPage() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
+    let mounted = true;
+    const timeoutId = setTimeout(() => {
+      if (mounted) setIsLiffReady(true);
+    }, 3500);
+
     const initLiff = async () => {
+      const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
+      if (!liffId) {
+        if (mounted) setIsLiffReady(true);
+        return;
+      }
       try {
-        await liff.init({ liffId: process.env.NEXT_PUBLIC_LIFF_ID as string });
+        await liff.init({ liffId });
         if (liff.isLoggedIn()) {
           const userProfile = await liff.getProfile();
-          setProfile({ userId: userProfile.userId, displayName: userProfile.displayName });
-        } else {
-          liff.login();
+          if (mounted) {
+            setProfile({
+              userId: userProfile.userId,
+              displayName: userProfile.displayName,
+            });
+          }
         }
-        setIsLiffReady(true);
       } catch (error) {
         console.error("LIFF Initialization failed", error);
+      } finally {
+        clearTimeout(timeoutId);
+        if (mounted) setIsLiffReady(true);
       }
     };
+
     initLiff();
+    return () => {
+      mounted = false;
+      clearTimeout(timeoutId);
+    };
   }, []);
 
   const selectedProduct = products.find((p) => p.id === selectedProductId) || products[0];
